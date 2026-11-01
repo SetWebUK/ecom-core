@@ -504,7 +504,7 @@
             fields.NameField({ placeholder: 'Name on card' }).render(slot('name')),
             fields.NumberField({ placeholder: 'Card number' }).render(slot('number')),
             fields.ExpiryField({ placeholder: 'MM / YY' }).render(slot('expiry')),
-            fields.CVVField({ placeholder: 'Security code (CVV)' }).render(slot('cvv'))
+            fields.CVVField({ placeholder: 'CVV' }).render(slot('cvv'))
         ]).then(function () {
             cardFields = fields;
             var flag = $('[data-card-fields-flag]', box);
