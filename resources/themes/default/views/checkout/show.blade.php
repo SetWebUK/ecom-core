@@ -26,7 +26,7 @@
 @endif
 @if ($wallets)
     @push('head')
-        {{-- Google Pay / Apple Pay through PayPal: PayPal's SDK and the wallets' own scripts --}}
+        {{-- Card fields / Google Pay / Apple Pay through PayPal: PayPal's SDK and the wallets' own scripts --}}
         @foreach ($wallets['scripts'] as $src)
             <script src="{{ $src }}" defer></script>
         @endforeach

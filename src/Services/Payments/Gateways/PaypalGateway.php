@@ -257,6 +257,51 @@ class PaypalGateway extends Gateway
         return $this->applyOrderResponse($order, $response, $payRetry);
     }
 
+    /**
+     * Before an unpaid order is cancelled (CancelUnpaidOrders): ask PayPal about one of its pending payments, and
+     * collect it when the customer approved it but never reached the return page (closed the tab, lost signal during
+     * 3-D Secure). Returns true when the order is now paid or waiting on PayPal, so it must not be cancelled.
+     */
+    public function reconcile(Order $order, \Pine\Commerce\Models\Payment $payment): bool
+    {
+        $paypalOrderId = (string) $payment->reference;
+        if ($payment->status !== 'pending' || ! preg_match('/^[A-Z0-9]{8,40}$/', $paypalOrderId)) {
+            return false;
+        }
+        try {
+            $response = $this->api()->get('/v2/checkout/orders/'.rawurlencode($paypalOrderId));
+            $status = $response->successful() ? $response->json('status') : null;
+            if ($status === 'APPROVED') {
+                $response = $this->api()->withHeaders(['PayPal-Request-Id' => strtolower($this->reference()).'-capture-'.$paypalOrderId])
+                    ->post('/v2/checkout/orders/'.rawurlencode($paypalOrderId).'/capture', (object) []);
+                if (! $response->successful()) {
+                    Log::warning('PayPal capture of approved payment failed for '.$order->number.': '.$response->body());
+
+                    return false;
+                }
+            } elseif ($status !== 'COMPLETED') {
+                return false; // not approved (still on PayPal's page, abandoned or expired)
+            }
+        } catch (\Throwable $e) {
+            Log::warning('PayPal check of unpaid order '.$order->number.' failed: '.$e->getMessage());
+
+            return false;
+        }
+        $result = $this->applyOrderResponse($order, $response, route('checkout.pay', ['order' => $order->number, 'key' => $order->order_key]));
+        $order->refresh();
+        if ($result->status === 'success') {
+            $order->addNote($this->title().' payment was approved at PayPal but the customer did not come back to the shop: collected by the unpaid-order check.');
+        }
+
+        return $result->status === 'success' || $order->status !== 'pending';
+    }
+
+    /** What the customer reads when PayPal declines the card or account they paid with. */
+    protected function declinedMessage(): string
+    {
+        return 'Your '.$this->customerName().' payment method was declined. Please try again with a different funding source.';
+    }
+
     /** Read a PayPal order (capture response) and update our order. */
     protected function applyOrderResponse(Order $order, HttpResponse $response, string $retryUrl): PaymentResult
     {
@@ -265,7 +310,7 @@ class PaypalGateway extends Gateway
             PaymentManager::fail($order, $this->code(), $response->json('id'), 'PayPal payment failed ('.$issue.').');
 
             return PaymentResult::failure($issue === 'INSTRUMENT_DECLINED'
-                ? 'Your '.$this->customerName().' payment method was declined. Please try again with a different funding source.'
+                ? $this->declinedMessage()
                 : 'Your '.$this->customerName().' payment could not be completed. Please try again or choose another payment method.', $retryUrl);
         }
 

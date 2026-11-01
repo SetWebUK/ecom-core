@@ -6,8 +6,8 @@
  *   POST|DELETE /cart/coupon {coupon_code, context: 'checkout'} → {ok, message, checkout: fragments}
  *   POST /checkout (form)  → {result: success|action|failure, redirect, client_secret, return_url, pay_url, errors, messages}
  *   POST /checkout/order-pay/{order} (order pay form) → same result shape
- * Stripe Payment Element (cards, Apple Pay, Google Pay), PayPal redirect, Google Pay / Apple Pay through PayPal's JS
- * SDK, bank transfer. Without JavaScript the forms post normally.
+ * Stripe Payment Element (cards, Apple Pay, Google Pay), PayPal redirect, card fields / Google Pay / Apple Pay through
+ * PayPal's JS SDK, bank transfer. Without JavaScript the forms post normally.
  *   GET return_url (wallets, AJAX) → {result: success|failure, redirect, messages}
  */
 (function () {
@@ -445,10 +445,91 @@
         session.begin();
     }
 
+    /* ------------------------------------------------------------------ Debit or credit card (PayPal's card fields) */
+    // config.wallets.card = the card method's code. Once PayPal says the account can take cards this way, its card
+    // fields (secure PayPal frames) fill [data-paypal-card-fields] and the paypal_card_fields flag is switched on.
+    // "Place order" then places the order (createOrder), the fields confirm it with the card and 3-D Secure when the
+    // bank asks, and onApprove captures it on the return URL. Until the fields are ready the method falls back to
+    // PayPal's own card page (the flag stays off and the normal place-order redirect runs).
+    var cardFields = null, cardResult = null, cardBtn = null;
+    var CARD_FAILED = 'Your card payment could not be completed. Please check your card details and try again, or choose another payment method.';
+
+    function cardSelected(scope) {
+        if (!cardFields || !scope) { return false; }
+        var paySection = $('[data-payment-section]', scope);
+        if (paySection && paySection.hidden) { return false; }
+        var checked = $('input[name="payment_method"]:checked', scope);
+        return !!checked && checked.value === wallets.card;
+    }
+    function cardFailed(scope) {
+        setBusy(cardBtn, false);
+        // the order itself was refused (a field, stock, an expired session): show why, as "Place order" does
+        if (cardResult && cardResult.result && cardResult.result !== 'action') { handleResult(cardResult, cardBtn, scope); return; }
+        alerts([CARD_FAILED], 'error');
+    }
+    function setUpCardFields() {
+        var scope = walletScope();
+        var box = scope && $('[data-paypal-card-fields]', scope);
+        if (!wallets || !wallets.card || !box || !window.paypal || typeof window.paypal.CardFields !== 'function') { return; }
+        var styles = getComputedStyle(d.documentElement);
+        var fields;
+        try {
+            fields = window.paypal.CardFields({
+                style: {
+                    'input': { 'font-size': '16px', 'font-family': 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', 'color': styles.getPropertyValue('--c-text').trim() || '#0f172a' },
+                    '.invalid': { 'color': '#b42318' }
+                },
+                createOrder: function () {
+                    return walletOrder(scope).then(function (data) {
+                        cardResult = data;
+                        if (data.result !== 'action' || !data.paypal_order_id) { throw new Error('order not placed'); }
+                        return data.paypal_order_id;
+                    });
+                },
+                onApprove: function () {
+                    return walletCapture(cardResult).then(function (res) {
+                        if (res.result === 'success' && res.redirect) { window.location.href = res.redirect; return; }
+                        cardResult = null;
+                        setBusy(cardBtn, false);
+                        alerts(res.messages && res.messages.length ? res.messages : [CARD_FAILED], 'error');
+                    }, function () { cardResult = null; cardFailed(scope); });
+                },
+                onError: function () { cardFailed(scope); }
+            });
+            if (!fields.isEligible()) { return; }
+        } catch (e) { return; }
+        var slot = function (name) { return $('[data-card-field="' + name + '"]', box); };
+        box.hidden = false;
+        Promise.all([
+            fields.NameField({ placeholder: 'Name on card' }).render(slot('name')),
+            fields.NumberField({ placeholder: 'Card number' }).render(slot('number')),
+            fields.ExpiryField({ placeholder: 'MM / YY' }).render(slot('expiry')),
+            fields.CVVField({ placeholder: 'Security code (CVV)' }).render(slot('cvv'))
+        ]).then(function () {
+            cardFields = fields;
+            var flag = $('[data-card-fields-flag]', box);
+            if (flag) { flag.disabled = false; }
+        }).catch(function () { box.hidden = true; });
+    }
+    function payByCard(scope, btn) {
+        cardBtn = btn;
+        cardResult = null;
+        setBusy(btn, true);
+        cardFields.getState().then(function (state) {
+            if (state && !state.isFormValid) {
+                setBusy(btn, false);
+                alerts(['Please check your card details: the card number, expiry date and security code are all needed.'], 'error');
+                return;
+            }
+            return cardFields.submit();
+        }).catch(function () { cardFailed(scope); });
+    }
+
     function setUpWallets(tries) {
         if (!wallets || !walletScope()) { return; }
         // PayPal's SDK and the wallets' scripts load with the page (defer); wait briefly if one is late
         if ((!window.paypal || (wallets.methods.googlepay && !window.google)) && tries < 20) { setTimeout(function () { setUpWallets(tries + 1); }, 250); return; }
+        setUpCardFields();
         setUpGooglePay();
         setUpApplePay();
     }
@@ -489,6 +570,7 @@
         if (btn && btn.disabled) { return; }
         alerts([]);
         if (!validate(scope)) { return; }
+        if (cardSelected(scope)) { payByCard(scope, btn); return; }
         setBusy(btn, true);
         var useStripe = stripeSelected(scope) && config.stripe;
         var pre = Promise.resolve(true);
