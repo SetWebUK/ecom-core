@@ -62,6 +62,13 @@ A second migration, `2026_10_30_000100_clear_copied_variant_skus`, clears varian
 (copies left by the WooCommerce REST importer, which stopped the admin saving those products). It changes data and
 can't be undone; nothing a customer sees changes.
 
+"Debit or credit card" through PayPal now takes the card on the checkout (PayPal's card fields), so `commerce:theme:publish`
+matters: until the new `js/checkout.js` is published the method keeps opening PayPal's page. Themes with their own
+`checkout.js` or `checkout.partials.payment-methods` keep that PayPal-page fallback until they render
+`checkout.partials.paypal-card-fields` and handle `wallets.card` (see CHANGELOG `[1.11.0]`, theme contract). Nothing to
+change in PayPal: the fields use the same keys, and PayPal hides them on accounts it hasn't approved for advanced card
+payments (the PayPal page is used there).
+
 ### Upgrading from 1.9 to 1.10
 
 1.10 is additive: no migrations, no config keys. Run `composer update pine/commerce`, then `php artisan commerce:publish`

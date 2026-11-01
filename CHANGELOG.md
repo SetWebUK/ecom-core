@@ -9,12 +9,13 @@ Every entry lists, where relevant: **Added / Changed / Fixed / Removed**, **conf
 
 ## [Unreleased]
 
-## [1.11.0] - 2026-10-30
+## [1.11.0] - 2026-11-01
 
 A drag-and-drop page builder: staff who don't write code can lay out any content page with banners, columns,
 pictures, buttons, reviews, questions and live products, in the shop's own colours and fonts. Also: Meta Pixel and
 Google Ads purchase conversions, purchases tracked from the order-received page, imported products with sizes can be
-saved again, and a live shop's back office says when its background jobs (cron) stop.
+saved again, a live shop's back office says when its background jobs (cron) stop, and **card payments through PayPal
+are taken on the checkout itself** (customers with a PayPal account were being forced to log in).
 
 ### Added
 - **Visual page builder** (Content › Pages › *page* › **Design page**, or "Save and design" on a new page): a
@@ -125,6 +126,21 @@ saved again, and a live shop's back office says when its background jobs (cron) 
   unchanged.
 
 ### Fixed
+- **"Debit or credit card" (PayPal) no longer sends card payers to a PayPal login.** The method opened PayPal's own
+  page on its card form, and PayPal sends anyone whose card or email belongs to a PayPal account to its login from
+  there, so customers who couldn't log in were stuck (on one live shop none of the first 15 card payments went
+  through). The card is now typed into **PayPal's card fields on the checkout** (JS SDK `card-fields`, PayPal's
+  advanced card payments): no PayPal page, no login, and the bank's 3-D Secure check opens over the checkout when the
+  bank asks. The order is created without a `payment_source`, the fields confirm it and the return URL captures it, as
+  for Google Pay / Apple Pay. Without the fields (no JavaScript, PayPal's script blocked, an account PayPal hasn't
+  approved for advanced card payments) "Place order" falls back to PayPal's card page as before, now without the email
+  prefill that steered known emails to the login. Declines read "Your card was declined. Please try another card or
+  choose another payment method."
+- **A PayPal payment approved without coming back to the shop is collected instead of cancelled.** Capture happened
+  only on the return page, so a customer who approved and then closed the tab (or lost signal) left an approved,
+  uncollected payment, and the order was cancelled an hour later. Before cancelling an unpaid order,
+  `CancelUnpaidOrders` now asks PayPal about its pending PayPal / card / Google Pay / Apple Pay payments
+  (`PaypalGateway::reconcile()`, newest five) and captures an approved one.
 - **Purchases are tracked again: the order-received page loads Tag Manager / Analytics.** `checkout.layout` loaded no
   tracking at all, so the `purchase` dataLayer event on the order-received page never reached Tag Manager or GA4. That
   page now gets `partials.tracking`; the checkout and order-pay pages, where card details are entered, still load no
@@ -137,6 +153,11 @@ saved again, and a live shop's back office says when its background jobs (cron) 
   not affected.
 
 ### Theme contract
+- New partial **`checkout.partials.paypal-card-fields`** (rendered by `PaypalCardGateway::checkoutHtml()` in the payment
+  panel): the `[data-card-field="name|number|expiry|cvv"]` boxes and the disabled `paypal_card_fields` flag that
+  `js/checkout.js` fills and switches on. The checkout config's `wallets` now also carries `card` (the card method's
+  code, or null) and is present when only the card method is on; PayPal's SDK URL adds `card-fields`. Child themes
+  with their own `checkout.js` keep the PayPal-page fallback until they render the fields.
 - Optional view **`partials.tracking-page`** (`$tracking`, `$trackingOrder`, `$adsAccounts`) for a theme's own tags,
   included before the shop's events are sent (listen for `store:track`); send Google tags through `window.storeGtag()`.
   `checkout.thankyou` no longer sends the purchase itself: a child theme overriding it must drop its copy of that
