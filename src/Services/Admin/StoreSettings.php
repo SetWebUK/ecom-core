@@ -542,6 +542,9 @@ class StoreSettings
                     'drives' => 'Blocks the whole site in robots.txt and adds “noindex” to every page. Only for staging sites – never on the live shop.'],
                 ['key' => 'seo.robots_txt', 'label' => 'Custom robots.txt', 'type' => 'textarea', 'rows' => 7, 'max' => 10000, 'code' => true, 'mirror' => ['seo.robots'],
                     'drives' => 'Replaces the automatic /robots.txt. Leave blank for the standard rules and sitemap link.'],
+                ['key' => 'seo.site_verification', 'label' => 'Site verification codes', 'type' => 'textarea', 'rows' => 3, 'max' => 2000, 'code' => true,
+                    'placeholder' => '<meta name="google-site-verification" content="…">',
+                    'drives' => 'Proves to Google Search Console, Google Merchant Center (Shopping ads), Bing, Pinterest and Facebook that this is your site. Paste each HTML tag, or just its code, on its own line – it is added to every page. Moving from WordPress: the codes your plugins carried belong here, or Shopping ads stop.'],
             ]],
             ['title' => 'Tracking', 'fields' => [
                 ['key' => 'tracking.gtm_id', 'label' => 'Google Tag Manager ID', 'type' => 'text', 'max' => 30, 'placeholder' => 'GTM-XXXXXXX', 'pattern' => '/^(GTM-[A-Z0-9]{4,12})?$/i',

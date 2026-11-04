@@ -864,6 +864,7 @@ adapter extras (stock alerts, wishlists, form submissions) â†’ `content.pages` â
 | `ProductBrands` | taxonomy `product_brand` (WooCommerce Brands) or `pwb-brand` has terms | ProductMapper: `products.brand` + a `brand` attribute |
 | `CostOfGoods` | meta `_alg_wc_cog_cost` / `_ni_cost_goods` / `_wc_cog_cost` present | ProductMapper: `cost_price` |
 | `GoogleTagManager` | option `gtm4wp-options` | SettingsProvider `tracking.gtm_id` |
+| `GoogleListingsAds` | option `gla_site_verification` | SettingsProvider `seo.site_verification` (Merchant Center's meta tag) |
 
 ### 12.6 Rendered-content crawling
 

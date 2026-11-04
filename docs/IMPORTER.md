@@ -158,6 +158,7 @@ Every body is then cleaned: scripts removed, links to legacy hosts made relative
 | `product-tags` | `product_tag` terms | step `catalog.tags` |
 | `cost-of-goods` | COG meta keys | ProductMapper (`cost_price`) |
 | `gtm4wp` | plugin or `gtm4wp-options` | SettingsProvider (`tracking.gtm_id`) |
+| `google-listings-ads` | plugin or `gla_site_verification` | SettingsProvider (`seo.site_verification`: the Merchant Center verification tag) |
 | `back-in-stock` | `cwginstocknotifier` posts or waitlist meta | step `extras.stock-alerts` |
 | `wishlists` | `yith_wcwl` / `tinvwl_items` tables | step `extras.wishlists` |
 | `cfdb7` | `db7_forms` table | step `extras.forms` |

@@ -18,6 +18,12 @@ saved again, a live shop's back office says when its background jobs (cron) stop
 are taken on the checkout itself** (customers with a PayPal account were being forced to log in).
 
 ### Added
+- **Site verification codes** (Settings › SEO & tracking): the `<meta>` tags, or bare codes, from Google Search Console,
+  Google Merchant Center, Bing, Pinterest and Facebook, one per line, added to the `<head>` of every page
+  (`Support\SiteVerification` keeps only verification meta tags, so nothing else can be injected). Setting
+  `seo.site_verification`. The WordPress importer's new `google-listings-ads` adapter copies the Merchant Center tag
+  from Google for WooCommerce (`gla_site_verification`): without it the Merchant Center loses its claim on the moved
+  site and **Shopping ads stop**.
 - **Visual page builder** (Content › Pages › *page* › **Design page**, or "Save and design" on a new page): a
   full-screen designer built on [GrapesJS](https://grapesjs.com) 0.23.6 (BSD-3-Clause, vendored in
   `resources/assets/admin/vendor/grapesjs-0.23.6`). The canvas loads the active theme's CSS, `css/page-design.css` and

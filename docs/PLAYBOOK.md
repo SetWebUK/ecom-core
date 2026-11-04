@@ -666,6 +666,9 @@ Content freeze on the old site first (no new orders or edits), then, in order:
       propagation is complete.
 - [ ] **Robots**: untick *Ask search engines not to index this site* (Settings › SEO & tracking); `/robots.txt` allows
       crawling; no `X-Robots-Tag: noindex` header from the server config (`curl -sI https://www.acme.co.uk/ | grep -i robots`).
+- [ ] **Site verification**: Settings › SEO & tracking › *Site verification codes* carries the old site's Google
+      Search Console / Merchant Center / Bing tags (the importer copies the Merchant Center one from Google for
+      WooCommerce). Without them the Merchant Center drops its claim and **Shopping ads stop** within days.
 - [ ] **HSTS**: once https works on every host name, enable the `Strict-Transport-Security` line in `public/.htaccess`
       (start with a short `max-age` if unsure).
 - [ ] **TRUSTED_PROXIES**: empty on a plain LiteSpeed host; behind Cloudflare / a load balancer set its IP ranges,
