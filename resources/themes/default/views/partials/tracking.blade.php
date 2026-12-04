@@ -11,7 +11,8 @@
       - Tag Manager's dataLayer (GA4 ecommerce format: {event, ecommerce: {currency, value, items}})
       - GA4 (item_id = SKU, else "#" + product ID), when a GA4 ID is set
       - the Google Ads accounts, with "Google Ads dynamic remarketing" (items: the shopping feed's IDs, retail)
-      - the Meta Pixel (ViewContent, AddToCart, InitiateCheckout, Purchase; content_ids = the shopping feed's IDs)
+      - the Meta Pixel(s) (ViewContent, AddToCart, InitiateCheckout, Purchase; content_ids = the shopping feed's IDs);
+        with several Pixel IDs (comma-separated) each is initialised and fbq('track') sends every event to all of them
     and as the document event store:track ({event, data, ecommerce}) for a theme's own tags. A theme can add tags with
     partials.tracking-page (optional): $tracking (Ecommerce::page()), $trackingOrder (the paid order, or null),
     $adsAccounts (["AW-…"]); it is included before the events are sent, so its store:track listeners see them all.
@@ -24,7 +25,9 @@
     $gtmId = preg_match('/^GTM-[A-Z0-9]+$/', $gtmId) ? $gtmId : null;
     $ga4Id = strtoupper(trim((string) setting('tracking.ga4_id', '')));
     $ga4Id = preg_match('/^G-[A-Z0-9]+$/', $ga4Id) ? $ga4Id : null;
-    $pixelId = preg_match('/^\d{8,20}$/', $p = trim((string) setting('tracking.meta_pixel_id', ''))) ? $p : null;
+    // Meta Pixels ("123…, 456…"): each one (e.g. the shop's own and an agency's) gets every event
+    preg_match_all('/(?<!\d)\d{8,20}(?!\d)/', (string) setting('tracking.meta_pixel_id', ''), $px);
+    $pixelIds = array_values(array_unique($px[0]));
     // Google Ads purchase conversions ("AW-1/a, AW-2/b"): each account gets the tag and counts the sale
     preg_match_all('/(AW-\d+)\/[A-Za-z0-9_-]+/', (string) setting('tracking.google_ads_conversion', ''), $m);
     $conversions = array_values(array_unique($m[0]));
@@ -70,8 +73,8 @@
     @if ($gtmId)
         <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','{{ $gtmId }}');</script>
     @endif
-    @if ($pixelId)
-        {{-- Meta Pixel: only after the visitor accepts marketing cookies (on load, or from the cookie banner, which calls
+    @if ($pixelIds)
+        {{-- Meta Pixel(s): only after the visitor accepts marketing cookies (on load, or from the cookie banner, which calls
              storeStartMarketing; then the product being viewed is sent too). --}}
         <script>
             (function (w, d) {
@@ -80,7 +83,9 @@
                     if (started) { return; }
                     started = true;
                     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+                    @foreach ($pixelIds as $pixelId)
                     fbq('init', '{{ $pixelId }}');
+                    @endforeach
                     fbq('track', 'PageView');
                     if (w.storeTrack) { w.storeTrack.replayForMeta(); }
                 };
@@ -91,7 +96,7 @@
             })(window, document);
         </script>
     @endif
-    @if ($gtmId || $gtagIds || $pixelId)
+    @if ($gtmId || $gtagIds || $pixelIds)
         @php($tracking = app(\Pine\Commerce\Services\Marketing\Ecommerce::class)->page())
         <script>window.storeTracking = {!! $json($tracking) !!};</script>
         @includeIf('partials.tracking-page', ['tracking' => $tracking, 'trackingOrder' => app(\Pine\Commerce\Services\Marketing\Ecommerce::class)->order(), 'adsAccounts' => $adsAccounts])

@@ -631,7 +631,8 @@ leave; after the first delay run `php artisan commerce:schedule:task carts.aband
 - [ ] Analytics / Tag Manager id in Settings › SEO & tracking.
 - [ ] Meta Pixel ID and Google Ads purchase conversion ("send_to", `AW-…/label`) in Settings › SEO & tracking, if the
       old shop had them (WooCommerce: PixelYourSite, Facebook for WooCommerce, Google Listings & Ads). Set them at go-live,
-      not on staging, so test orders don't count as sales.
+      not on staging, so test orders don't count as sales. Ask who advertises on which pixel: when an agency (e.g. StoreYa)
+      runs ads on the old pixel and the shop gets a new one, enter both, comma-separated, rather than replacing one.
 
 ### Step 13 – QA checklist (staging)
 
