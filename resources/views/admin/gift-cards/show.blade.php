@@ -43,7 +43,7 @@
             </x-admin.card>
 
             <x-admin.card title="Who it is for" subtitle="{{ $card->sent_at ? 'Already sent – saving changes does not send it again (use Resend).' : 'Not sent yet – it is emailed on the send date (blank = as soon as you save).' }}">
-                <form method="POST" action="{{ route('admin.gift-cards.update', $card) }}" id="details-form">
+                <form method="POST" action="{{ route('admin.gift-cards.update', $card) }}" id="details-form" class="stack-fields">
                     @csrf @method('PUT')
                     <div class="form-grid">
                         <x-admin.input name="recipient_name" label="Recipient name" optional :value="old('recipient_name', $card->recipient_name)" />
@@ -59,7 +59,7 @@
                         <x-admin.datetime name="expires_on" type="date" label="Expires on" optional :value="old('expires_on', $expiresOn)" help="Blank = never expires." />
                     </div>
                     <x-admin.textarea name="notes" label="Staff notes" optional rows="2" :value="old('notes', $card->notes)" />
-                    <div class="row mt-2"><x-admin.button type="submit" variant="primary">Save</x-admin.button></div>
+                    <div class="row"><x-admin.button type="submit" variant="primary">Save</x-admin.button></div>
                 </form>
             </x-admin.card>
 
@@ -128,7 +128,7 @@
     </x-admin.modal>
 
     <x-admin.modal name="adjust" title="Change the balance" size="sm" :open="$errors->adjust->isNotEmpty()">
-        <form method="POST" action="{{ route('admin.gift-cards.adjust', $card) }}" id="adjust-form">
+        <form method="POST" action="{{ route('admin.gift-cards.adjust', $card) }}" id="adjust-form" class="stack-fields">
             @csrf
             <div class="stack stack--xs mb-3">
                 <label class="check"><input type="radio" class="radio" name="direction" value="add" @checked(old('direction', 'add') === 'add')><span class="check__text"><span class="check__label">Add money</span><span class="check__help">E.g. give back what was spent on a returned item.</span></span></label>
