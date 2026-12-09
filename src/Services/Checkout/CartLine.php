@@ -207,6 +207,11 @@ class CartLine
                 $named[(string) $key] = (string) $value;
             }
         }
+        if ($this->isGiftCard()) {
+            // To, Recipient email, From, Message, Send on – in that order (stored sorted by name)
+            $order = array_flip(\Pine\Commerce\Services\GiftCards\GiftCards::FIELDS);
+            uksort($named, fn ($a, $b) => ($order[$a] ?? -1) <=> ($order[$b] ?? -1));
+        }
 
         return $named;
     }

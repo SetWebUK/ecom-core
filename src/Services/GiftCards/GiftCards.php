@@ -46,6 +46,9 @@ class GiftCards
 
     public const FIELD_DATE = 'Send on';
 
+    /** The order they are shown in. */
+    public const FIELDS = [self::FIELD_TO, self::FIELD_EMAIL, self::FIELD_FROM, self::FIELD_MESSAGE, self::FIELD_DATE];
+
     public const DATE_FORMAT = 'j M Y';
 
     public const MESSAGE_MAX = 500;

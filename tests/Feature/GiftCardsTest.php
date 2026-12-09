@@ -85,7 +85,7 @@ class GiftCardsTest extends TestCase
         $this->assertSame([], $totals['shipping_methods']);
         $this->assertSame(0.0, (float) $totals['shipping']);
         $this->assertSame(50.0, round($totals['total'], 2), 'no £3.99 delivery on a voucher');
-        $this->assertSame(['From' => 'Bob', 'Message' => "Happy birthday!\nEnjoy", 'Recipient email' => 'sam@example.test', 'To' => 'Sam'], $totals['lines'][0]->options());
+        $this->assertSame(['To' => 'Sam', 'Recipient email' => 'sam@example.test', 'From' => 'Bob', 'Message' => "Happy birthday!\nEnjoy"], $totals['lines'][0]->options(), 'in a natural order');
 
         $this->checkout()->assertOk();
         $order = Order::latest('id')->firstOrFail();

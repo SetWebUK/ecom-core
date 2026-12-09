@@ -63,7 +63,7 @@
         </section>
 
         <section class="checkout-step" aria-labelledby="step-address">
-            <h2 class="checkout-step__title" id="step-address"><span class="checkout-step__n">2</span>Delivery address</h2>
+            <h2 class="checkout-step__title" id="step-address"><span class="checkout-step__n">2</span>{{ ($totals['needs_shipping'] ?? true) ? 'Delivery address' : 'Your address' }}</h2>
             @include('checkout.partials.address-fields', ['prefix' => 'shipping'])
             <div class="field field--full">
                 <label for="order_comments">Order notes <span class="opt">(optional)</span></label>
