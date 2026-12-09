@@ -13,6 +13,7 @@ use Pine\Commerce\Models\ProductVariation;
 use Pine\Commerce\Models\User;
 use Pine\Commerce\Services\Cart;
 use Pine\Commerce\Services\Loyalty\Loyalty;
+use Pine\Commerce\Services\GiftCards\GiftCards;
 use Pine\Commerce\Scheduling\Scheduler;
 use Pine\Commerce\Scheduling\Tasks\CancelUnpaidOrders;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -332,7 +333,10 @@ class CheckoutService
             $lines = $this->lockedLines($items, $products, $variations);
             $coupons = $this->lockedCoupons($lines, $data['email'], $user?->id, $order?->id);
             $totals = $this->cart->calculate($lines, $coupons, $data['shipping_method'], ['shipping' => $data['shipping'], 'billing' => $data['billing']]);
-            if (! $totals['shipping_method']) {
+            // gift vouchers pay for what is left, read under lock (two tabs can't spend the same balance)
+            $giftCards = GiftCards::lockedForCodes(GiftCards::enabled() ? array_filter(array_map('trim', explode(',', (string) $cart->gift_card_codes))) : []);
+            $totals = GiftCards::applyToTotals($totals, $giftCards);
+            if (($totals['needs_shipping'] ?? true) && ! $totals['shipping_method']) {
                 throw new CartException('No shipping method has been selected. Please double check your address, or contact us if you need any help.');
             }
 
@@ -343,6 +347,7 @@ class CheckoutService
                 'stock_reduced' => false,
                 'usage_recorded' => false,
                 'coupon_discounts' => $totals['coupons'],
+                'gift_cards' => $totals['gift_cards'], // code => amount paid with it (v1.11)
                 'coupon_labels' => $totals['coupon_labels'] ?? [], // what customers saw: an automatic discount's name, Points (400)
                 'tax_rate' => $totals['tax_rate'],
                 'shipping_tax' => $totals['shipping_tax'],
@@ -362,9 +367,10 @@ class CheckoutService
                 'shipping_tax' => $totals['shipping_tax'],
                 'prices_include_tax' => (bool) ($totals['prices_include_tax'] ?? false),
                 'total' => $totals['total'],
+                'gift_card_total' => $totals['gift_card_total'],
                 'coupon_code' => $coupons ? implode(',', array_map(fn (Coupon $c) => $c->code, $coupons)) : null,
-                'shipping_method' => $totals['shipping_method']->code,
-                'shipping_method_title' => $totals['shipping_method']->name,
+                'shipping_method' => $totals['shipping_method']?->code,
+                'shipping_method_title' => $totals['shipping_method']?->name,
                 'payment_method' => $totals['total'] > 0 ? $data['payment_method'] : null,
                 'payment_method_title' => $totals['total'] > 0 ? $paymentTitle : null,
                 'email' => $data['email'],
@@ -435,6 +441,12 @@ class CheckoutService
 
             OrderStock::reduce($order);
             OrderStock::recordUsage($order);
+
+            // take the voucher money (a retried order only takes the difference, or gives back what it no longer uses)
+            $codeIds = $giftCards->pluck('id', 'code');
+            if (GiftCards::installed()) {
+                GiftCards::syncOrder($order, collect($totals['gift_cards'])->mapWithKeys(fn ($amount, $code) => [(int) $codeIds[$code] => (float) $amount])->all());
+            }
 
             // points spent: no more than the discount they actually gave (another discount may have left less to pay)
             $pointsValue = (float) ($totals['coupons'][Loyalty::CODE] ?? 0);

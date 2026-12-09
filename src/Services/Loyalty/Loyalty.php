@@ -107,7 +107,11 @@ class Loyalty
         if (! static::enabled() || ! $order->user_id || static::has($order, 'earn')) {
             return;
         }
-        $spend = (float) $order->items()->sum(DB::raw('total + tax'));
+        // gift vouchers earn nothing (points are earned when the voucher is spent)
+        $voucherIds = \Pine\Commerce\Services\GiftCards\GiftCards::installed()
+            ? \Pine\Commerce\Models\Product::withTrashed()->where('is_gift_card', true)->pluck('id')->all() : [];
+        $spend = (float) $order->items()->when($voucherIds, fn ($q) => $q->where(fn ($w) => $w->whereNull('product_id')->orWhereNotIn('product_id', $voucherIds)))
+            ->sum(DB::raw('total + tax'));
         $points = static::pointsFor($spend);
         if ($points > 0) {
             static::add((int) $order->user_id, $points, 'earn', $order->id, 'Order #'.$order->number);

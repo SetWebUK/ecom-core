@@ -79,6 +79,7 @@ return [
         'product_csv' => true,        // admin Products › Import / Export: full product CSV export + import (mapping, dry run, batches), commerce:products:* commands
         'updater' => true,            // admin Updates (administrators): update check, approved pine/commerce updates, skeleton file updates; commerce:update:* / commerce:skeleton:*
         'woo_api_import' => true,     // admin Import › WooCommerce API (administrators): import from a WooCommerce shop's REST API with API keys; commerce:import-woo-api
+        'gift_cards' => false,        // gift vouchers: "Gift voucher" products emailed as codes on a chosen date, spent in the discount field, Admin › Marketing › Gift vouchers
         'loyalty' => false,           // loyalty points: earned on paid orders, spent at checkout, My account › Points, Admin › Settings › Loyalty points, commerce:loyalty:import
     ],
 
@@ -248,6 +249,7 @@ return [
             'orders.cancel-unpaid' => true,      // every 5 min: unpaid card/PayPal orders past Settings › "Hold stock" minutes
             'carts.abandoned-emails' => true,    // every 10 min: reminders – only while Settings › Abandoned carts › Send is on
             'stock.back-in-stock' => true,       // hourly: waiting back-in-stock alerts for products that are available again
+            'gift-cards.send' => true,           // every 15 min: gift vouchers whose chosen delivery day has come (feature gift_cards)
             'catalog.sale-prices' => true,       // every 5 min: products.price follows scheduled sale start/end dates
             'maintenance.prune' => true,         // daily 03:40: old guest baskets, expired sessions and password-reset links
             'inventory.low-stock-email' => true, // daily 07:00: only while Settings › Scheduled tasks › Low-stock email is on

@@ -302,7 +302,10 @@
                     @foreach ($order->taxBreakdown() as $taxLine)
                         <div class="sum-row"><span class="sum-row__label">{{ $taxLine['label'] }}@if ((float) $order->shipping_tax > 0 && $loop->first && count($order->taxBreakdown()) === 1) <span class="sum-row__hint">incl. {{ money($order->shipping_tax) }} on shipping</span>@endif</span><span>{{ money($taxLine['amount']) }}</span></div>
                     @endforeach
-                    <div class="sum-row sum-row--total"><span>Total</span><span>{{ money($order->total) }}</span></div>
+                    @foreach ($order->giftCardLines() as $gift)
+                        <div class="sum-row"><span class="sum-row__label">Gift voucher <span class="sum-row__hint mono">@if (Route::has('admin.gift-cards.index'))<a href="{{ route('admin.gift-cards.index', ['q' => $gift['code']]) }}">{{ $gift['code'] }}</a>@else{{ $gift['code'] }}@endif</span></span><span>−{{ money($gift['amount']) }}</span></div>
+                    @endforeach
+                    <div class="sum-row sum-row--total"><span>{{ (float) $order->gift_card_total > 0 ? 'Left to pay' : 'Total' }}</span><span>{{ money($order->total) }}</span></div>
                     @if ($isPaid)
                         <div class="sum-row sum-row--muted"><span class="sum-row__label">Paid by customer <span class="sum-row__hint">{{ $paymentLabel }}</span></span><span>{{ money($order->total) }}</span></div>
                     @endif

@@ -6,6 +6,7 @@ use Pine\Commerce\Models\Product;
 use Pine\Commerce\Models\ProductVariation;
 use Pine\Commerce\Services\Cart;
 use Pine\Commerce\Services\Checkout\CartException;
+use Pine\Commerce\Services\GiftCards\GiftCards;
 use Pine\Commerce\Services\Checkout\CheckoutFragments;
 use Pine\Commerce\Services\Marketing\Ecommerce;
 use Illuminate\Http\JsonResponse;
@@ -70,7 +71,12 @@ class CartController extends Controller
 
         try {
             $variation = $product->type === 'variable' ? $this->resolveVariation($product, $request) : null;
-            $added = $this->cart->add($product, (int) ($data['quantity'] ?? 1), $variation, (array) ($data['options'] ?? []));
+            $options = (array) ($data['options'] ?? []);
+            if ($product->is_gift_card && GiftCards::enabled()) {
+                // gift_card[to|email|from|message|date] from the product page (v1.11)
+                $options = array_merge($options, GiftCards::lineOptions((array) $request->input('gift_card', [])));
+            }
+            $added = $this->cart->add($product, (int) ($data['quantity'] ?? 1), $variation, $options);
         } catch (CartException $e) {
             return $this->respond($request, false, $e->getMessage(), 422);
         }
@@ -126,7 +132,11 @@ class CartController extends Controller
     public function removeCoupon(Request $request)
     {
         $request->validate(['coupon_code' => ['nullable', 'string', 'max:100']]);
-        $this->cart->removeCoupon($request->input('coupon_code'));
+        $code = $request->input('coupon_code');
+        if ($code !== null && $this->cart->removeGiftCard((string) $code)) {
+            return $this->respond($request, true, 'Gift voucher has been removed.');
+        }
+        $this->cart->removeCoupon($code);
 
         return $this->respond($request, true, 'Coupon has been removed.');
     }

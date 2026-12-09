@@ -176,7 +176,7 @@ class CommerceServiceProvider extends ServiceProvider
         // image sizes: (re)build the size variants of existing uploads
         $this->commands([Console\ImagesGenerateCommand::class]);
         // loyalty points balances from the old shop
-        $this->commands([Console\LoyaltyImportCommand::class, Console\LoyaltyExportCommand::class]);
+        $this->commands([Console\LoyaltyImportCommand::class, Console\LoyaltyExportCommand::class, Console\GiftCardImportCommand::class]);
         // full product CSV (feature switch product_csv – the commands refuse to run while it is off)
         $this->commands([Console\ProductsExportCommand::class, Console\ProductsImportCommand::class]);
         // scheduled tasks: status table + run one task by hand
@@ -267,6 +267,7 @@ class CommerceServiceProvider extends ServiceProvider
         Event::listen(OrderStatusChanged::class, [SendOrderStatusEmails::class, 'handle']);
         Event::listen(OrderStatusChanged::class, [SyncOrderStock::class, 'handle']);
         Event::listen(OrderStatusChanged::class, [\Pine\Commerce\Listeners\SyncLoyaltyPoints::class, 'handle']);
+        Event::listen(OrderStatusChanged::class, [\Pine\Commerce\Listeners\SyncGiftCards::class, 'handle']);
         // loyalty welcome bonus: accounts created on the storefront or by staff (imports write rows directly, no event).
         // Model events are per class: registration saves the package User, a client app has its own subclass – both.
         foreach (array_unique([\Pine\Commerce\Models\User::class, \Pine\Commerce\Commerce::userModel()]) as $userClass) {

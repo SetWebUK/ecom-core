@@ -70,6 +70,7 @@
             </div>
         @endif
         @if ($inStock)
+            @include('product.partials.gift-card-fields')
             <div class="buybox__actions">
                 @if ($maxQty > 1)
                     <div class="qty" data-qty>

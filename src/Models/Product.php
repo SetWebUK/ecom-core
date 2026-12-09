@@ -26,6 +26,8 @@ class Product extends Model
         'published_at' => 'datetime',
         'manage_stock' => 'boolean',
         'sold_individually' => 'boolean',
+        'is_virtual' => 'boolean',
+        'is_gift_card' => 'boolean',
         'is_featured' => 'boolean',
     ];
 

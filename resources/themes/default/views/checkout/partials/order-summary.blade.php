@@ -22,13 +22,18 @@
         @if ($amounts['discount'] > 0)
             <div class="totals__discount"><dt>Discount @if ($order->coupon_code)({{ $order->discountNames() }})@endif</dt><dd>−{{ money($amounts['discount']) }}</dd></div>
         @endif
-        <div><dt>Delivery</dt><dd>{{ $amounts['shipping'] > 0 ? money($amounts['shipping']) : 'Free' }}</dd></div>
+        @if ($order->shipping_method || $amounts['shipping'] > 0)
+            <div><dt>Delivery</dt><dd>{{ $amounts['shipping'] > 0 ? money($amounts['shipping']) : 'Free' }}</dd></div>
+        @endif
         @unless ($amounts['incl'])
             @foreach ($amounts['tax_lines'] as $taxLine)
                 <div class="totals__tax"><dt>{{ $taxLine['label'] }}</dt><dd>{{ money($taxLine['amount']) }}</dd></div>
             @endforeach
         @endunless
-        <div class="totals__grand"><dt>Total</dt><dd>{{ money($order->total) }}</dd></div>
+        @foreach ($order->giftCardLines() as $gift)
+            <div class="totals__discount"><dt>{{ $gift['label'] }}</dt><dd>−{{ money($gift['amount']) }}</dd></div>
+        @endforeach
+        <div class="totals__grand"><dt>{{ (float) $order->gift_card_total > 0 ? 'Paid' : 'Total' }}</dt><dd>{{ money($order->total) }}</dd></div>
         @if ($amounts['incl'])
             <div class="totals__includes"><dt>Includes</dt><dd>@foreach ($amounts['tax_lines'] as $taxLine){{ money($taxLine['amount']) }} {{ $taxLine['label'] }}@if (! $loop->last), @endif @endforeach</dd></div>
         @endif

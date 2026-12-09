@@ -38,6 +38,7 @@ class Order extends Model
         'shipping_total' => 'decimal:2',
         'tax_total' => 'decimal:2',
         'total' => 'decimal:2',
+        'gift_card_total' => 'decimal:2',
         'refunded_total' => 'decimal:2',
         'shipping_tax' => 'decimal:2',
         'prices_include_tax' => 'boolean',
@@ -223,6 +224,22 @@ class Order extends Model
      * at checkout (meta coupon_labels), else an automatic discount's label, else the code. For emails, the thank-you
      * page and invoices; staff screens show the codes.
      */
+    /**
+     * Gift vouchers that paid part of the order (v1.11): [['label' => 'Gift voucher …WXYZ', 'code' => …, 'amount' => 20.0]].
+     * The order total is what was left to pay after them.
+     */
+    public function giftCardLines(): array
+    {
+        $lines = [];
+        foreach ((array) (($this->meta ?? [])['gift_cards'] ?? []) as $code => $amount) {
+            if ((float) $amount > 0) {
+                $lines[] = ['label' => 'Gift voucher …'.substr((string) $code, -4), 'code' => (string) $code, 'amount' => round((float) $amount, 2)];
+            }
+        }
+
+        return $lines;
+    }
+
     public function discountNames(): string
     {
         $codes = array_values(array_filter(array_map('trim', explode(',', (string) $this->coupon_code))));

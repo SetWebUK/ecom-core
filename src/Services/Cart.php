@@ -5,6 +5,8 @@ namespace Pine\Commerce\Services;
 use Pine\Commerce\Models\Cart as CartModel;
 use Pine\Commerce\Models\CartItem;
 use Pine\Commerce\Models\Coupon;
+use Pine\Commerce\Models\GiftCard;
+use Pine\Commerce\Services\GiftCards\GiftCards;
 use Pine\Commerce\Models\Product;
 use Pine\Commerce\Models\ProductVariation;
 use Pine\Commerce\Models\ShippingMethod;
@@ -269,12 +271,19 @@ class Cart
     {
         $code = trim($code);
         if (! Features::enabled('coupons', false)) {
+            if (GiftCards::enabled() && $code !== '' && ($card = GiftCards::find($code))) {
+                return $this->applyGiftCard($card, $code);
+            }
+
             return ['ok' => false, 'message' => 'Discount codes cannot be used in this shop.'];
         }
         if ($code === '') {
             return ['ok' => false, 'message' => 'Please enter a coupon code.'];
         }
         $coupon = Coupon::findByCode($code);
+        if (! $coupon && GiftCards::enabled() && ($card = GiftCards::find($code))) {
+            return $this->applyGiftCard($card, $code);
+        }
         if (! $coupon) {
             return ['ok' => false, 'message' => sprintf('Coupon "%s" cannot be applied because it does not exist.', $code)];
         }
@@ -309,9 +318,89 @@ class Cart
         return ['ok' => true, 'message' => 'Coupon code applied successfully.'];
     }
 
+    // ------------------------------------------------------------------ gift vouchers (v1.11)
+
+    /** @return array{ok: bool, message: string} */
+    public function applyGiftCard(GiftCard $card, string $typed): array
+    {
+        if ($problem = GiftCards::problem($card, $typed)) {
+            return ['ok' => false, 'message' => $problem];
+        }
+        if ($this->isEmpty()) {
+            return ['ok' => false, 'message' => 'Your basket is currently empty.'];
+        }
+        $codes = $this->giftCardCodes();
+        if (in_array($card->code, $codes, true)) {
+            return ['ok' => false, 'message' => 'This gift voucher is already applied.'];
+        }
+        if (count($codes) >= 5) {
+            return ['ok' => false, 'message' => 'Sorry, you can use up to 5 gift vouchers on one order.'];
+        }
+        $codes[] = $card->code;
+        $this->model()->forceFill(['gift_card_codes' => implode(',', $codes)])->save();
+        $this->forgetTotals();
+
+        return ['ok' => true, 'message' => sprintf('Gift voucher applied – %s available to spend.', money((float) $card->balance))];
+    }
+
+    /** Voucher codes on the basket (may include ones that can no longer be used); none while feature "gift_cards" is off. */
+    public function giftCardCodes(): array
+    {
+        if (! GiftCards::enabled()) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $this->model()?->gift_card_codes)))));
+    }
+
+    /**
+     * The basket's vouchers that can be spent, in the order they were added. Ones that can no longer be used (spent
+     * elsewhere, expired, cancelled) are taken off with a notice.
+     *
+     * @return array<int, GiftCard>
+     */
+    public function giftCards(): array
+    {
+        $codes = $this->giftCardCodes();
+        if (! $codes) {
+            return [];
+        }
+        $found = GiftCard::whereIn('code', $codes)->get()->keyBy('code');
+        $usable = [];
+        foreach ($codes as $code) {
+            $card = $found->get($code);
+            if ($card && $card->isUsable()) {
+                $usable[] = $card;
+            } else {
+                $this->notice('Gift voucher '.($card ? $card->maskedCode() : $code).' can no longer be used. It has now been removed from your order.');
+            }
+        }
+        if (count($usable) !== count($codes)) {
+            $this->model()->forceFill(['gift_card_codes' => $usable ? implode(',', array_map(fn ($c) => $c->code, $usable)) : null])->save();
+        }
+
+        return $usable;
+    }
+
+    public function removeGiftCard(string $code): bool
+    {
+        $codes = $this->giftCardCodes();
+        $keep = array_values(array_filter($codes, fn ($c) => GiftCards::normalise($c) !== GiftCards::normalise($code)));
+        if (count($keep) === count($codes)) {
+            return false;
+        }
+        $this->model()->forceFill(['gift_card_codes' => $keep ? implode(',', $keep) : null])->save();
+        $this->forgetTotals();
+
+        return true;
+    }
+
     /** Remove one coupon (or every coupon when no code is given). */
     public function removeCoupon(?string $code = null): void
     {
+        if ($code !== null && $this->removeGiftCard($code)) {
+            return;
+        }
         $cart = $this->model();
         if (! $cart || ! $cart->coupon_code) {
             return;
@@ -414,7 +503,7 @@ class Cart
             return 0;
         }
 
-        return min($chosen, Loyalty::usable($userId, (float) $lines->sum(fn (CartLine $l) => $l->subtotal())));
+        return min($chosen, Loyalty::usable($userId, (float) $lines->reject(fn (CartLine $l) => $l->isGiftCard())->sum(fn (CartLine $l) => $l->subtotal())));
     }
 
     /** @param  array<int, Coupon>  $coupons */
@@ -541,7 +630,9 @@ class Cart
         $items = $this->items();
         $coupons = $this->coupons();
 
-        return $this->totals = $this->calculate($this->pricedLines($items), $coupons, $this->model()?->shipping_method);
+        $totals = $this->calculate($this->pricedLines($items), $coupons, $this->model()?->shipping_method);
+
+        return $this->totals = GiftCards::applyToTotals($totals, $this->giftCards());
     }
 
     /**
@@ -566,17 +657,22 @@ class Cart
 
         $base = TaxSettings::baseLocation();
         $shipTo = TaxLocation::fromAddress($destination['shipping'] ?? null) ?? new TaxLocation($base->country);
-        $methods = app(ShippingRates::class)->quote($lines, [
-            'subtotal' => $subtotal, 'discount' => $discount, 'free_shipping' => $freeShipping, 'location' => $shipTo,
-        ]);
+        // v1.11: gift vouchers / virtual products are not posted - delivery is priced on the other lines only
+        $shippable = $lines->filter(fn (CartLine $l) => $l->needsShipping())->values();
+        $needsShipping = $shippable->isNotEmpty();
+        $methods = $needsShipping ? app(ShippingRates::class)->quote($shippable, [
+            'subtotal' => $shippable->count() === $lines->count() ? $subtotal : round($shippable->sum(fn (CartLine $l) => $l->subtotal()), 2),
+            'discount' => $shippable->count() === $lines->count() ? $discount : round($shippable->sum(fn (CartLine $l) => $l->discount), 2),
+            'free_shipping' => $freeShipping, 'location' => $shipTo,
+        ]) : [];
         $selected = $methods[$shippingCode ?? ''] ?? (reset($methods) ?: null);
-        $shippingCost = $selected && $lines->isNotEmpty() ? $selected['cost'] : 0.0;
+        $shippingCost = $selected && $needsShipping ? $selected['cost'] : 0.0;
 
         $taxAt = $this->taxLocation($destination, $shipTo, $selected['method'] ?? null);
         $taxEngine = app(TaxEngine::class);
         $specs = $lines->map(fn (CartLine $l, $i) => ['key' => $i, 'subtotal' => $l->subtotal(), 'total' => $l->total(),
             'class' => $l->taxClass(), 'taxable' => $l->isTaxable()])->all();
-        $shippingSpec = $selected && $lines->isNotEmpty() ? ['cost' => $shippingCost, 'taxable' => TaxSettings::shippingTaxable() && $selected['method']->isTaxable()] : null;
+        $shippingSpec = $selected && $needsShipping ? ['cost' => $shippingCost, 'taxable' => TaxSettings::shippingTaxable() && $selected['method']->isTaxable()] : null;
         $result = $taxEngine->calculate($specs, $shippingSpec, $taxAt);
 
         foreach ($lines as $i => $line) {
@@ -624,6 +720,7 @@ class Cart
             'coupon_labels' => collect($coupons)->mapWithKeys(fn (Coupon $c) => [$c->code => $c->displayName()])->all(),
             'automatic_coupons' => collect($coupons)->filter(fn (Coupon $c) => $c->auto_apply)->map(fn (Coupon $c) => $c->code)->values()->all(),
             'free_shipping' => $freeShipping,
+            'needs_shipping' => $needsShipping, // v1.11: false = only gift vouchers / virtual products (no delivery)
             'shipping_methods' => $methods,
             'shipping_method' => $selected['method'] ?? null,
             'shipping' => $result['shipping_net'],
@@ -1065,7 +1162,7 @@ class Cart
         $clean = [];
         foreach ($options as $key => $value) {
             if (is_scalar($value) && trim((string) $value) !== '') {
-                $clean[mb_substr(trim((string) $key), 0, 60)] = mb_substr(trim((string) $value), 0, 190);
+                $clean[mb_substr(trim((string) $key), 0, 60)] = mb_substr(trim((string) $value), 0, GiftCards::MESSAGE_MAX);
             }
         }
         ksort($clean);

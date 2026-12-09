@@ -104,6 +104,18 @@ class CartLine
         return ! in_array($this->product->tax_status, ['none', 'shipping'], true);
     }
 
+    /** A gift voucher (emailed code, Services\GiftCards\GiftCards). */
+    public function isGiftCard(): bool
+    {
+        return (bool) $this->product->is_gift_card;
+    }
+
+    /** Has to be posted: not a gift voucher or other virtual product (no delivery charge for those). */
+    public function needsShipping(): bool
+    {
+        return ! $this->product->is_virtual && ! $this->product->is_gift_card;
+    }
+
     /** Tax class slug: the variation's own class, else the product's ('' / null = standard). */
     public function taxClass(): ?string
     {

@@ -18,6 +18,25 @@ saved again, a live shop's back office says when its background jobs (cron) stop
 are taken on the checkout itself** (customers with a PayPal account were being forced to log in).
 
 ### Added
+- **Gift vouchers** (feature `gift_cards`, off by default), like the WooCommerce gift card plugins: tick a product
+  "Gift voucher" (`products.is_gift_card`) and customers add who it is for (name + email), who it is from, a message
+  and the date to send it (`product.partials.gift-card-fields`, included by the default buybox). Once the order is paid,
+  one code per voucher (worth what was paid) is emailed to the recipient – or the buyer – on that date
+  (`Mail\GiftCardDelivery`; scheduled task `gift-cards.send` every 15 minutes sends future-dated ones). Customers type
+  the code in the discount box: a voucher **pays** for the order after VAT and delivery (VAT stays on what is bought),
+  the order total is what is left to pay (`orders.gift_card_total`, meta `gift_cards`), the rest stays on the code, and
+  an order paid in full by vouchers is complete straight away. Balances are taken under lock (two tabs can't spend the
+  same money), given back when an order is cancelled / failed / refunded and taken again if it is paid later;
+  cancelling or refunding the order that bought a voucher cancels what is left on it. Codes expire after setting
+  `gift_cards.expiry_months` (default 24). Discount codes, automatic discounts and loyalty points never apply to
+  vouchers, minimum spends ignore them, and vouchers earn no points. **Admin › Gift vouchers**: search by code / email /
+  name / order number, history of every change, resend (to a corrected address), add or take money with a reason,
+  change recipient / message / send date / expiry, cancel and re-activate, make a voucher by hand. Old-shop codes:
+  `php artisan commerce:gift-cards:import vouchers.csv [--dry-run]` (code + balance, optional expiry / recipient; safe
+  to re-run). Order emails, the order-received page, invoices and the admin order show the voucher lines.
+- **Products with nothing to post** (`products.is_virtual`, "Nothing to post" in the product editor; gift vouchers
+  always): no delivery charge or choice for them – delivery is priced on the other lines only, and a basket of only
+  such products checks out with no delivery option (`$totals['needs_shipping']`, orders with no `shipping_method`).
 - **Site verification codes** (Settings › SEO & tracking): the `<meta>` tags, or bare codes, from Google Search Console,
   Google Merchant Center, Bing, Pinterest and Facebook, one per line, added to the `<head>` of every page
   (`Support\SiteVerification` keeps only verification meta tags, so nothing else can be injected). Setting
@@ -186,6 +205,8 @@ are taken on the checkout itself** (customers with a PayPal account were being f
   and `assets/css/page-design.css`; child themes inherit them and can restyle the builder's `pb-*` classes.
 
 ### Migrations
+- `2026_12_09_000100_create_gift_cards` (additive: `gift_cards`, `gift_card_transactions`, `products.is_virtual`,
+  `products.is_gift_card`, `carts.gift_card_codes`, `orders.gift_card_total`).
 - `2026_10_28_000200_add_design_to_pages` (additive: three nullable long-text columns on `pages`).
 - `2026_10_30_000100_clear_copied_variant_skus` (data: clears a variation's SKU where it equals its product's; not
   reversible, the values were copies).

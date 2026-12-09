@@ -1,6 +1,8 @@
 {{-- Delivery options (re-rendered by /checkout/update). $totals --}}
 @php $chosen = $totals['shipping_method']?->code; @endphp
-@if ($totals['shipping_methods'])
+@if (! ($totals['needs_shipping'] ?? true))
+    <div class="notice notice--info" role="status">Nothing to post – gift vouchers are sent by email, so there is no delivery charge.</div>
+@elseif ($totals['shipping_methods'])
     <ul class="choice-list" id="shipping_method">
         @foreach ($totals['shipping_methods'] as $code => $option)
             @php $id = 'shipping_method_0_'.\Illuminate\Support\Str::slug($code, '_'); @endphp

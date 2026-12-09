@@ -22,8 +22,8 @@
 
     @if (commerce_feature('coupons'))
     <div class="coupon" data-coupon>
-        <label for="coupon-code" class="sr-only">Discount code</label>
-        <input type="text" id="coupon-code" placeholder="Discount code" autocomplete="off" maxlength="100" data-coupon-input form="coupon-form-none">
+        <label for="coupon-code" class="sr-only">{{ commerce_feature('gift_cards') ? 'Discount or gift voucher code' : 'Discount code' }}</label>
+        <input type="text" id="coupon-code" placeholder="{{ commerce_feature('gift_cards') ? 'Discount or gift voucher code' : 'Discount code' }}" autocomplete="off" maxlength="100" data-coupon-input form="coupon-form-none">
         <button type="button" class="btn btn--outline" data-coupon-apply>Apply</button>
     </div>
     @endif
@@ -74,7 +74,10 @@
                 <div class="totals__tax"><dt>{{ $cart->taxLabel() }}</dt><dd>{{ money($totals['tax']) }}</dd></div>
             @endforelse
         @endif
-        <div class="totals__grand"><dt>Total</dt><dd>{{ money($totals['total']) }}</dd></div>
+        @foreach ($totals['gift_cards'] ?? [] as $code => $amount)
+            <div class="totals__discount totals__gift-card"><dt>Gift voucher <span class="chip chip--sm">…{{ substr($code, -4) }} <button type="button" class="chip__x" aria-label="Remove gift voucher" data-coupon-remove="{{ $code }}">×</button></span></dt><dd>−{{ money($amount) }}</dd></div>
+        @endforeach
+        <div class="totals__grand"><dt>{{ ($totals['gift_card_total'] ?? 0) > 0 ? 'To pay' : 'Total' }}</dt><dd>{{ money($totals['total']) }}</dd></div>
         @if ($totals['tax'] > 0 && $incl)
             @php $includedTaxLines = array_values(array_filter($totals['tax_lines'] ?? [], fn ($l) => $l['tax'] + $l['shipping_tax'] > 0)); @endphp
             <div class="totals__includes"><dt>Includes</dt><dd>@foreach ($includedTaxLines as $taxLine){{ money($taxLine['tax'] + $taxLine['shipping_tax']) }} {{ $taxLine['label'] }}@if (! $loop->last), @endif @endforeach{{ empty($totals['tax_lines']) ? money($totals['tax']).' '.$cart->taxLabel() : '' }}</dd></div>

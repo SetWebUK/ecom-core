@@ -9,6 +9,7 @@ use Pine\Commerce\Services\Cart;
 use Pine\Commerce\Services\Checkout\CartException;
 use Pine\Commerce\Services\Checkout\CheckoutFragments;
 use Pine\Commerce\Services\Checkout\CheckoutService;
+use Pine\Commerce\Services\GiftCards\GiftCards;
 use Pine\Commerce\Contracts\PaymentGateway;
 use Pine\Commerce\Support\Features;
 use Pine\Commerce\Services\Payments\Gateways\BacsGateway;
@@ -155,6 +156,7 @@ class CheckoutController extends Controller
         }
         // coupons that stopped being valid for this customer are removed - show why and stop
         $this->cart->coupons();
+        $this->cart->giftCards();
         if ($notices = $this->cart->pullNotices()) {
             return $this->failure($request, implode(' ', $notices), [], null, true);
         }
@@ -314,7 +316,15 @@ class CheckoutController extends Controller
         $this->rememberOrder($request, $model); // they hold the key and are paying: no email check on the order-received page
 
         try {
-            $this->checkout->reclaimStock($model);
+            GiftCards::reclaimFor($model); // a failed order gave its voucher money back: take it again
+            try {
+                $this->checkout->reclaimStock($model);
+            } catch (CartException $e) {
+                if (in_array($model->status, ['failed', 'cancelled'], true)) {
+                    GiftCards::giveBackFor($model);
+                }
+                throw $e;
+            }
         } catch (CartException $e) {
             return $this->failure($request, $e->getMessage());
         }
