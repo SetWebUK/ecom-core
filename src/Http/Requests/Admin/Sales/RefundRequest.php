@@ -68,7 +68,7 @@ class RefundRequest extends SalesRequest
                     $validator->errors()->add('lines.'.$id, 'Only '.($item->quantity - $item->refunded_quantity).' of “'.$item->name.'” can still be refunded.');
                 }
             }
-            $shippingLeft = max(0, round((float) $order->shipping_total - OrderManager::refundedShipping($order), 2));
+            $shippingLeft = OrderManager::refundableShipping($order);
             if ((float) $this->input('shipping') > $shippingLeft + 0.001) {
                 $validator->errors()->add('shipping', 'You can refund at most '.money($shippingLeft).' of shipping.');
             }
@@ -95,7 +95,7 @@ class RefundRequest extends SalesRequest
             if (! $item || (int) $qty <= 0) {
                 continue;
             }
-            $unit = $item->quantity > 0 ? ((float) $item->total + (float) $item->tax) / $item->quantity : 0; // what the customer paid, tax included
+            $unit = OrderManager::paidPerUnit($item); // what the customer paid, tax included (the same figure the form shows)
             $lines[] = ['order_item_id' => $item->id, 'quantity' => (int) $qty, 'amount' => round($unit * (int) $qty, 2)];
         }
 

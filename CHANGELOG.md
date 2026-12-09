@@ -135,6 +135,10 @@ are taken on the checkout itself** (customers with a PayPal account were being f
   unchanged.
 
 ### Fixed
+- **Refunds include VAT.** Order › Refund worked each item's refund out from its price *without* VAT (order lines and shipping
+  are stored without tax, as in WooCommerce), so the suggested amount was short by the VAT and staff typed the real figure by hand.
+  The form now shows what the customer paid each ("Paid each", VAT included) and allows shipping up to what was paid for it
+  (`shipping_total + shipping_tax`). `OrderManager::paidPerUnit()` / `refundableShipping()`.
 - **"Debit or credit card" (PayPal) no longer sends card payers to a PayPal login.** The method opened PayPal's own
   page on its card form, and PayPal sends anyone whose card or email belongs to a PayPal account to its login from
   there, so customers who couldn't log in were stuck (on one live shop none of the first 15 card payments went

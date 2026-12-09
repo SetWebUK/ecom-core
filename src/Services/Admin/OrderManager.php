@@ -306,6 +306,21 @@ class OrderManager
         return max(0, round((float) $order->total - (float) $order->refunded_total, 2));
     }
 
+    /**
+     * What the customer paid for one unit of a line: its total after discounts WITH its tax (order_items.total is
+     * stored without tax, as WooCommerce does). The refund form suggests line refunds from this.
+     */
+    public static function paidPerUnit(OrderItem $item): float
+    {
+        return $item->quantity > 0 ? round(((float) $item->total + (float) $item->tax) / $item->quantity, 4) : 0.0;
+    }
+
+    /** Shipping that can still be refunded: what the customer paid for it (shipping_total + shipping_tax) minus shipping refunded so far. */
+    public static function refundableShipping(Order $order): float
+    {
+        return max(0, round((float) $order->shipping_total + (float) $order->shipping_tax - static::refundedShipping($order), 2));
+    }
+
     /** Shipping already refunded (recorded on refunds as a {type: shipping} line). */
     public static function refundedShipping(Order $order): float
     {

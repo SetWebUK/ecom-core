@@ -115,7 +115,7 @@ class OrderController extends Controller
             'quantity' => $item->quantity,
             'refunded' => $item->refunded_quantity,
             'remaining' => max(0, $item->quantity - $item->refunded_quantity),
-            'unit' => $item->quantity > 0 ? round((float) $item->total / $item->quantity, 4) : 0,
+            'unit' => OrderManager::paidPerUnit($item), // what the customer paid each, VAT included
         ])->values()->all();
 
         return view('commerce::admin.orders.show', [
@@ -126,7 +126,7 @@ class OrderController extends Controller
             'olderId' => $older,
             'refundable' => $refundable,
             'refundLines' => $refundLines,
-            'shippingRefundable' => max(0, round((float) $order->shipping_total - OrderManager::refundedShipping($order), 2)),
+            'shippingRefundable' => OrderManager::refundableShipping($order),
             'canRefund' => $refundable > 0 && ! in_array($order->status, ['pending', 'failed', 'cancelled'], true),
             'gatewayRefunds' => OrderManager::gatewayCanRefund($order),
             'emails' => OrderManager::resendableEmails(),
