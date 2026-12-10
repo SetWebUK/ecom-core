@@ -2,6 +2,7 @@
 
 use Pine\Commerce\Http\Controllers\Admin\CouponController;
 use Pine\Commerce\Http\Controllers\Admin\DashboardController;
+use Pine\Commerce\Http\Controllers\Admin\GiftCardController;
 use Pine\Commerce\Http\Controllers\Admin\MediaUploadController;
 use Pine\Commerce\Http\Controllers\Admin\ProfileController;
 use Pine\Commerce\Http\Controllers\Admin\SearchController;
@@ -37,6 +38,19 @@ Route::post('media/upload', [MediaUploadController::class, 'store'])->middleware
 Route::middleware(RequireFeature::for('coupons'))->group(function () {
     Route::post('coupons/bulk', [CouponController::class, 'bulk'])->name('coupons.bulk');
     Route::resource('coupons', CouponController::class)->except('show');
+});
+
+// Gift vouchers (feature switch "gift_cards"): find, resend, adjust, cancel, make by hand
+Route::middleware(RequireFeature::for('gift_cards'))->prefix('gift-cards')->name('gift-cards.')->group(function () {
+    Route::get('/', [GiftCardController::class, 'index'])->name('index');
+    Route::get('create', [GiftCardController::class, 'create'])->name('create');
+    Route::post('/', [GiftCardController::class, 'store'])->name('store');
+    Route::get('{giftCard}', [GiftCardController::class, 'show'])->whereNumber('giftCard')->name('show');
+    Route::put('{giftCard}', [GiftCardController::class, 'update'])->whereNumber('giftCard')->name('update');
+    Route::post('{giftCard}/adjust', [GiftCardController::class, 'adjust'])->whereNumber('giftCard')->name('adjust');
+    Route::get('{giftCard}/email', [GiftCardController::class, 'email'])->whereNumber('giftCard')->name('email');
+    Route::post('{giftCard}/resend', [GiftCardController::class, 'resend'])->whereNumber('giftCard')->middleware('throttle:20,1')->name('resend');
+    Route::post('{giftCard}/status', [GiftCardController::class, 'status'])->whereNumber('giftCard')->name('status');
 });
 
 // Your profile

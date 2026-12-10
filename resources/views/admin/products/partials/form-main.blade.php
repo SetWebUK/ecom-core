@@ -124,6 +124,12 @@
 
 {{-- Tax & shipping --}}
 <x-admin.card title="Tax & shipping">
+    <div class="stack stack--xs mb-4">
+        <x-admin.checkbox name="is_virtual" label="Nothing to post" help="No delivery charge or delivery choice for this product (e.g. a service)." :checked="(bool) old('is_virtual', $product->is_virtual)" />
+        @if (commerce_feature('gift_cards'))
+            <x-admin.checkbox name="is_gift_card" label="Gift voucher" help="Customers say who it’s for, add a message and pick a date; once paid, a code worth the price is emailed on that date. Never posted, never discounted. Vouchers: Gift vouchers in the menu." :checked="(bool) old('is_gift_card', $product->is_gift_card)" />
+        @endif
+    </div>
     <div class="form-grid">
         <x-admin.select name="tax_status" label="Tax status" :value="old('tax_status', $product->tax_status ?: 'taxable')"
                         :options="['taxable' => 'Taxable', 'shipping' => 'Only its shipping is taxable', 'none' => 'Not taxable']" help="e.g. “Not taxable” for second-hand goods sold under the margin scheme." />

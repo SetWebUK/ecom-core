@@ -52,6 +52,7 @@ class Sidebar extends Component
             ]),
             $e('Customers', 'user-group', 'admin.customers.index', ['admin.customers.*']),
             $e('Discounts', 'receipt-percent', 'admin.coupons.index', ['admin.coupons.*'], 'coupons'),
+            $e('Gift vouchers', 'gift', 'admin.gift-cards.index', ['admin.gift-cards.*'], 'gift_cards'),
             $e('Analytics', 'chart-bar', 'admin.reports.index', ['admin.reports.*'], 'reports'),
             $e('Content', 'document-text', 'admin.pages.index', ['admin.pages.*', 'admin.posts.*', 'admin.post-categories.*', 'admin.menus.*', 'admin.media.*', 'admin.redirects.*'], null, [
                 $e('Pages', null, 'admin.pages.index', ['admin.pages.*']),

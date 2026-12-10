@@ -18,7 +18,8 @@
                     @endforeach
                     @if ((float) $order->discount_total > 0)<tr><td colspan="2" style="border:1px solid #e5e5e5">Discount</td><td style="border:1px solid #e5e5e5;text-align:right">−{{ money($order->discount_total) }}</td></tr>@endif
                     <tr><td colspan="2" style="border:1px solid #e5e5e5">Shipping</td><td style="border:1px solid #e5e5e5;text-align:right">{{ (float) $order->shipping_total > 0 ? money($order->shipping_total) : 'Free' }}</td></tr>
-                    <tr><td colspan="2" style="border:1px solid #e5e5e5"><strong>Total</strong></td><td style="border:1px solid #e5e5e5;text-align:right"><strong>{{ money($order->total) }}</strong></td></tr>
+                    @foreach ($order->giftCardLines() as $gift)<tr><td colspan="2" style="border:1px solid #e5e5e5">{{ $gift['label'] }}</td><td style="border:1px solid #e5e5e5;text-align:right">−{{ money($gift['amount']) }}</td></tr>@endforeach
+                    <tr><td colspan="2" style="border:1px solid #e5e5e5"><strong>{{ $order->totalLabel() }}</strong></td><td style="border:1px solid #e5e5e5;text-align:right"><strong>{{ money($order->total) }}</strong></td></tr>
                 </table>
                 <p style="margin:24px 0 0;color:#8a8f98;font-size:12px">{{ $storeName }} · {{ setting('store.phone') }} · {{ setting('store.email') }}</p>
             </td></tr>

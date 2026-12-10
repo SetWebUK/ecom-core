@@ -279,6 +279,31 @@ class ZonesAndCheckoutTest extends TestCase
         $this->assertStringContainsString('£5.00 VAT 20%', $html);
     }
 
+    public function test_a_fully_discounted_inclusive_order_still_shows_line_prices_including_vat(): void
+    {
+        Setting::set('payments.bacs.enabled', true);
+        Coupon::forceCreate(['code' => 'ALLOFF', 'type' => 'percent', 'amount' => 100, 'is_active' => true]);
+        $cart = $this->basket(1);
+        $this->assertTrue($cart->applyCoupon('ALLOFF')['ok']);
+        $token = $cart->model()->token;
+        $this->withCookie(Cart::cookieName(), $token)->post(route('checkout.place'), [
+            'billing_email' => 'ada@example.test', 'shipping_first_name' => 'Ada', 'shipping_last_name' => 'Lovelace',
+            'shipping_address_1' => '1 High Street', 'shipping_city' => 'Bristol', 'shipping_postcode' => 'BS1 1AA', 'shipping_country' => 'GB',
+            'shipping_phone' => '01179 000000', 'payment_method' => 'bacs', 'terms' => '1',
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $order = Order::latest('id')->with('items')->first();
+        $this->assertSame('0.00', (string) $order->total);
+        $this->assertSame('0.00', (string) $order->tax_total);
+        $amounts = $order->displayAmounts();
+        $this->assertTrue($amounts['incl'], 'no VAT on this order does not switch the receipt to prices without VAT');
+        $this->assertSame(30.0, $amounts['subtotal']);
+        $this->assertSame(30.0, $order->items->first()->displaySubtotal($amounts['incl']), 'the line matches the subtotal (was £25 without VAT)');
+        $html = view('theme::checkout.partials.order-summary', ['order' => $order])->render();
+        $this->assertStringNotContainsString('£25.00', $html);
+        $this->assertStringNotContainsString('Includes', $html, 'no "Includes £0.00 VAT" line');
+    }
+
     public function test_mixed_standard_and_zero_rated_basket_summary_and_invoice_show_net_per_rate(): void
     {
         Setting::set('payments.bacs.enabled', true);

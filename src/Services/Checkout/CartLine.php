@@ -104,6 +104,18 @@ class CartLine
         return ! in_array($this->product->tax_status, ['none', 'shipping'], true);
     }
 
+    /** A gift voucher (emailed code, Services\GiftCards\GiftCards). */
+    public function isGiftCard(): bool
+    {
+        return (bool) $this->product->is_gift_card;
+    }
+
+    /** Has to be posted: not a gift voucher or other virtual product (no delivery charge for those). */
+    public function needsShipping(): bool
+    {
+        return ! $this->product->is_virtual && ! $this->product->is_gift_card;
+    }
+
     /** Tax class slug: the variation's own class, else the product's ('' / null = standard). */
     public function taxClass(): ?string
     {
@@ -194,6 +206,11 @@ class CartLine
             if (is_scalar($value) && $value !== '' && ! str_starts_with((string) $key, '_')) {
                 $named[(string) $key] = (string) $value;
             }
+        }
+        if ($this->isGiftCard()) {
+            // To, Recipient email, From, Message, Send on – in that order (stored sorted by name)
+            $order = array_flip(\Pine\Commerce\Services\GiftCards\GiftCards::FIELDS);
+            uksort($named, fn ($a, $b) => ($order[$a] ?? -1) <=> ($order[$b] ?? -1));
         }
 
         return $named;

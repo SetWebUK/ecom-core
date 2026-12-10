@@ -24,7 +24,7 @@
             </div>
             <div class="table-wrap table-wrap--sticky-off" style="border:1px solid var(--border-subtle);border-radius:var(--radius-lg)">
                 <table class="table table--compact table--static-head">
-                    <thead><tr><th scope="col">Item</th><th scope="col" class="num">Price</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Refund</th></tr></thead>
+                    <thead><tr><th scope="col">Item</th><th scope="col" class="num">Paid each</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Refund</th></tr></thead>
                     <tbody>
                         @foreach ($refundLines as $line)
                             <tr>
@@ -54,6 +54,9 @@
                     </tbody>
                 </table>
             </div>
+            @if ((float) $order->tax_total > 0)
+                <p class="text-xs text-muted mt-2">Prices and shipping include VAT – the amounts the customer paid.</p>
+            @endif
         </div>
 
         <div class="form-grid">

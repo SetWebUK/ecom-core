@@ -44,6 +44,7 @@ class AdapterRegistry
         Adapters\ProductTags::class,
         Adapters\CostOfGoods::class,
         Adapters\GoogleTagManager::class,
+        Adapters\GoogleListingsAds::class,
         Adapters\BackInStockNotifier::class,
         Adapters\Wishlists::class,
         Adapters\ContactForm7Database::class,

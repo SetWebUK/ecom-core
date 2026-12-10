@@ -79,6 +79,7 @@ return [
         'product_csv' => true,        // admin Products › Import / Export: full product CSV export + import (mapping, dry run, batches), commerce:products:* commands
         'updater' => true,            // admin Updates (administrators): update check, approved pine/commerce updates, skeleton file updates; commerce:update:* / commerce:skeleton:*
         'woo_api_import' => true,     // admin Import › WooCommerce API (administrators): import from a WooCommerce shop's REST API with API keys; commerce:import-woo-api
+        'gift_cards' => false,        // gift vouchers: "Gift voucher" products emailed as codes on a chosen date, spent in the discount field, Admin › Marketing › Gift vouchers
         'loyalty' => false,           // loyalty points: earned on paid orders, spent at checkout, My account › Points, Admin › Settings › Loyalty points, commerce:loyalty:import
     ],
 
@@ -132,6 +133,7 @@ return [
     // Loyalty points defaults (feature "loyalty"; Admin › Settings › Loyalty points overrides each key)
     'loyalty' => [
         'earn_per_pound' => 1,        // points per £1 of items (after discounts, VAT included, delivery not)
+        'spending' => true,           // false pauses spending points at checkout (they are still earned)
         'points_per_pound' => 100,    // points that make £1 off
         'signup_points' => 0,         // welcome bonus for a new account
         'min_redeem' => 0,            // points needed before any can be spent
@@ -174,7 +176,13 @@ return [
         'default_carrier' => null,                // pre-selected on Ready to send (a name from 'carriers'; null = none)
     ],
 
-    'feeds' => ['google' => ['default_category' => null, 'default_condition' => 'new', 'condition_map' => ['used' => 'used']]],
+    'feeds' => ['google' => ['default_category' => null, 'default_condition' => 'new', 'condition_map' => ['used' => 'used'],
+        // attribute slugs read for the clothing fields (g:color, g:size + its fitting/length, g:gender, g:age_group)
+        'colour_attributes' => ['colour', 'color'], 'size_attributes' => ['size', 'shoe-size'], 'size_extra_attributes' => ['fitting', 'length', 'leg-length'],
+        'gender_attributes' => ['gender'], 'age_attributes' => ['age', 'age-group']]],
+
+    // MAIL_MAILER=smtp2go: email through SMTP2GO's web API (Mail\Support\Smtp2GoTransport) with an API key allowed to send
+    'mail' => ['smtp2go' => ['key' => env('SMTP2GO_API_KEY'), 'endpoint' => env('SMTP2GO_API_URL', 'https://api.smtp2go.com/v3')]],
 
     'documents' => ['logo' => null],             // fallback logo of printed invoices / packing slips when Settings has no store logo
 
@@ -241,6 +249,7 @@ return [
             'orders.cancel-unpaid' => true,      // every 5 min: unpaid card/PayPal orders past Settings › "Hold stock" minutes
             'carts.abandoned-emails' => true,    // every 10 min: reminders – only while Settings › Abandoned carts › Send is on
             'stock.back-in-stock' => true,       // hourly: waiting back-in-stock alerts for products that are available again
+            'gift-cards.send' => true,           // every 15 min: gift vouchers whose chosen delivery day has come (feature gift_cards)
             'catalog.sale-prices' => true,       // every 5 min: products.price follows scheduled sale start/end dates
             'maintenance.prune' => true,         // daily 03:40: old guest baskets, expired sessions and password-reset links
             'inventory.low-stock-email' => true, // daily 07:00: only while Settings › Scheduled tasks › Low-stock email is on

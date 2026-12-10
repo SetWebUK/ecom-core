@@ -137,6 +137,8 @@ class ProductRequest extends FormRequest
             'backorders' => ['required', Rule::in(['no', 'notify', 'yes'])],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'sold_individually' => ['boolean'],
+            'is_virtual' => ['nullable', 'boolean'],
+            'is_gift_card' => ['nullable', 'boolean'],
 
             'weight' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'tax_status' => ['nullable', Rule::in(['taxable', 'shipping', 'none'])],
@@ -438,6 +440,9 @@ class ProductRequest extends FormRequest
             'backorders' => $manage ? $backorders : 'no',
             'low_stock_threshold' => is_numeric($this->input('low_stock_threshold')) ? (int) $this->input('low_stock_threshold') : null,
             'sold_individually' => $this->boolean('sold_individually'),
+            'is_virtual' => $this->boolean('is_virtual'),
+            // only changed while the feature is on (the box is hidden otherwise)
+            'is_gift_card' => \Pine\Commerce\Support\Features::enabled('gift_cards', false) ? $this->boolean('is_gift_card') : (bool) $this->route('product')?->is_gift_card,
             'weight' => $decimal('weight'),
             'length' => $decimal('length'),
             'width' => $decimal('width'),

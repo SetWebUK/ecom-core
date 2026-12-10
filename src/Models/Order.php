@@ -38,6 +38,7 @@ class Order extends Model
         'shipping_total' => 'decimal:2',
         'tax_total' => 'decimal:2',
         'total' => 'decimal:2',
+        'gift_card_total' => 'decimal:2',
         'refunded_total' => 'decimal:2',
         'shipping_tax' => 'decimal:2',
         'prices_include_tax' => 'boolean',
@@ -117,7 +118,9 @@ class Order extends Model
         $itemsTotal = (float) $this->subtotal - (float) $this->discount_total + ($incl ? $itemsTax : 0);
 
         return [
-            'incl' => $incl && (float) $this->tax_total != 0.0,
+            // keep the store's choice even when this order's tax is £0 (100% coupon, zero-rated basket): the subtotal above
+            // already has tax added back, so the lines must too. Templates hide "Includes … VAT" when tax_lines is empty.
+            'incl' => $incl,
             'subtotal' => round($subtotal, 2),
             'discount' => round(max(0, $subtotal - $itemsTotal), 2),
             'shipping' => round((float) $this->shipping_total + ($incl ? $shippingTax : 0), 2),
@@ -213,6 +216,20 @@ class Order extends Model
         return in_array($this->status, ['processing', 'completed'], true);
     }
 
+    /**
+     * The receipt's grand total line: "Total", or with a gift voucher what the voucher left over: "To pay" while the order
+     * waits for payment (bank transfer, pending), "Paid" once paid.
+     */
+    public function totalLabel(): string
+    {
+        return match (true) {
+            (float) $this->gift_card_total <= 0 => 'Total',
+            in_array($this->status, ['pending', 'on-hold'], true) => 'To pay',
+            in_array($this->status, ['processing', 'completed', 'refunded'], true) => 'Paid',
+            default => 'Total',
+        };
+    }
+
     public function getViewUrlAttribute(): string
     {
         return route('checkout.thankyou', ['order' => $this->number, 'key' => $this->order_key]);
@@ -223,6 +240,22 @@ class Order extends Model
      * at checkout (meta coupon_labels), else an automatic discount's label, else the code. For emails, the thank-you
      * page and invoices; staff screens show the codes.
      */
+    /**
+     * Gift vouchers that paid part of the order (v1.11): [['label' => 'Gift voucher …WXYZ', 'code' => …, 'amount' => 20.0]].
+     * The order total is what was left to pay after them.
+     */
+    public function giftCardLines(): array
+    {
+        $lines = [];
+        foreach ((array) (($this->meta ?? [])['gift_cards'] ?? []) as $code => $amount) {
+            if ((float) $amount > 0) {
+                $lines[] = ['label' => 'Gift voucher …'.substr((string) $code, -4), 'code' => (string) $code, 'amount' => round((float) $amount, 2)];
+            }
+        }
+
+        return $lines;
+    }
+
     public function discountNames(): string
     {
         $codes = array_values(array_filter(array_map('trim', explode(',', (string) $this->coupon_code))));

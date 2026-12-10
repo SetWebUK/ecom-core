@@ -32,6 +32,9 @@
     <meta name="description" content="{{ $seoDescription }}">
 @endif
 <meta name="robots" content="{{ $seoRobots }}">
+@foreach (\Pine\Commerce\Support\SiteVerification::tags(setting('seo.site_verification')) as $verification)
+    <meta name="{{ $verification['name'] }}" content="{{ $verification['content'] }}">
+@endforeach
 <link rel="canonical" href="{{ $seoCanonical }}">
 <meta property="og:locale" content="{{ config('commerce.store.locale', 'en_GB') }}">
 <meta property="og:type" content="{{ $seoType }}">

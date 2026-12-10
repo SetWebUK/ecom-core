@@ -65,6 +65,8 @@ class CommerceServiceProvider extends ServiceProvider
         );
 
         $this->app->singleton(Cart::class);
+        // what partials.tracking reports about the page (set by the controllers) – one per request
+        $this->app->scoped(Services\Marketing\Ecommerce::class);
         // Admin › Updates: external programs (composer, git, mysqldump, artisan) – tests bind a fake runner
         $this->app->bindIf(Updater\ProcessRunner::class, Updater\SystemProcessRunner::class);
         // extension API state (Commerce::gateway(), ::adminMenu(), ::settings() …) – one per application instance
@@ -174,7 +176,7 @@ class CommerceServiceProvider extends ServiceProvider
         // image sizes: (re)build the size variants of existing uploads
         $this->commands([Console\ImagesGenerateCommand::class]);
         // loyalty points balances from the old shop
-        $this->commands([Console\LoyaltyImportCommand::class, Console\LoyaltyExportCommand::class]);
+        $this->commands([Console\LoyaltyImportCommand::class, Console\LoyaltyExportCommand::class, Console\GiftCardImportCommand::class]);
         // full product CSV (feature switch product_csv – the commands refuse to run while it is off)
         $this->commands([Console\ProductsExportCommand::class, Console\ProductsImportCommand::class]);
         // scheduled tasks: status table + run one task by hand
@@ -216,6 +218,17 @@ class CommerceServiceProvider extends ServiceProvider
         });
 
         // [sitemap] (WordPress: [wp_sitemap_page]) – HTML sitemap
+        // [product_grid source=best-sellers|newest|sale|featured|category category=12 limit=8 columns=4] – the visual
+        // builder's Products block (theme partial partials.product-grid)
+        $shortcodes->register('product_grid', function (array $atts) {
+            $products = Content\PageDesign::products($atts);
+
+            return $products->isEmpty() ? '' : view('partials.product-grid', [
+                'products' => $products,
+                'columns' => max(2, min(4, (int) ($atts['columns'] ?? 4))),
+            ])->render();
+        });
+
         $shortcodes->register('sitemap', fn () => view('partials.html-sitemap')->render());
         $shortcodes->alias('wp_sitemap_page', 'sitemap');
 
@@ -254,6 +267,7 @@ class CommerceServiceProvider extends ServiceProvider
         Event::listen(OrderStatusChanged::class, [SendOrderStatusEmails::class, 'handle']);
         Event::listen(OrderStatusChanged::class, [SyncOrderStock::class, 'handle']);
         Event::listen(OrderStatusChanged::class, [\Pine\Commerce\Listeners\SyncLoyaltyPoints::class, 'handle']);
+        Event::listen(OrderStatusChanged::class, [\Pine\Commerce\Listeners\SyncGiftCards::class, 'handle']);
         // loyalty welcome bonus: accounts created on the storefront or by staff (imports write rows directly, no event).
         // Model events are per class: registration saves the package User, a client app has its own subclass – both.
         foreach (array_unique([\Pine\Commerce\Models\User::class, \Pine\Commerce\Commerce::userModel()]) as $userClass) {

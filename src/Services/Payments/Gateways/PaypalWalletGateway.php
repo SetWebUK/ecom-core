@@ -77,16 +77,18 @@ abstract class PaypalWalletGateway extends PaypalGateway
     abstract public function walletScript(): string;
 
     /**
-     * What the checkout needs for the wallets among $gateways (null when none is offered): one PayPal SDK URL with
-     * every wallet component, the wallets' own scripts, and the method code of each wallet.
+     * What the checkout needs for the wallets and PayPal's card fields among $gateways (null when neither is offered):
+     * one PayPal SDK URL with every component, the wallets' own scripts, the method code of each wallet, and the card
+     * method's code (PaypalCardGateway, "card-fields").
      *
      * @param  array<string, \Pine\Commerce\Contracts\PaymentGateway>  $gateways
-     * @return array{methods: array<string, string>, sandbox: bool, currency: string, country: string, storeName: string, scripts: list<string>}|null
+     * @return array{methods: array<string, string>, card: string|null, sandbox: bool, currency: string, country: string, storeName: string, scripts: list<string>}|null
      */
     public static function checkoutConfig(array $gateways): ?array
     {
         $wallets = array_filter($gateways, fn ($gateway) => $gateway instanceof self);
-        if (! $wallets) {
+        $cards = array_filter($gateways, fn ($gateway) => $gateway instanceof PaypalCardGateway);
+        if (! $wallets && ! $cards) {
             return null;
         }
         $currency = strtoupper((string) config('commerce.currency.code', 'GBP'));
@@ -95,16 +97,21 @@ abstract class PaypalWalletGateway extends PaypalGateway
             $methods[$wallet->wallet()] = (string) $code;
             $scripts[] = $wallet->walletScript();
         }
-        $first = reset($wallets);
+        $components = array_keys($methods);
+        if ($cards) {
+            $components[] = 'card-fields';
+        }
+        $first = reset($wallets) ?: reset($cards);
         array_unshift($scripts, 'https://www.paypal.com/sdk/js?'.http_build_query([
             'client-id' => (string) $first->clientId(),
-            'components' => implode(',', array_keys($methods)),
+            'components' => implode(',', $components),
             'currency' => $currency,
             'intent' => 'capture',
         ]));
 
         return [
             'methods' => $methods,
+            'card' => $cards ? (string) array_key_first($cards) : null,
             'sandbox' => $first->isSandbox(),
             'currency' => $currency,
             'country' => \Pine\Commerce\Services\Checkout\CheckoutService::defaultCountry(),

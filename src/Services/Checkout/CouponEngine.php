@@ -55,7 +55,11 @@ class CouponEngine
             return sprintf('Coupon "%s" has expired.', $code);
         }
 
-        $subtotal = round($lines->sum(fn (CartLine $l) => $l->subtotal()), 2);
+        // gift vouchers are never discounted, and don't count towards a minimum spend
+        if ($lines->isNotEmpty() && $lines->every(fn (CartLine $l) => $l->isGiftCard())) {
+            return sprintf('Sorry, coupon "%s" cannot be used on gift vouchers.', $code);
+        }
+        $subtotal = round($lines->reject(fn (CartLine $l) => $l->isGiftCard())->sum(fn (CartLine $l) => $l->subtotal()), 2);
         if ($coupon->minimum_spend !== null && (float) $coupon->minimum_spend > 0 && $subtotal < (float) $coupon->minimum_spend) {
             return sprintf('The minimum spend for coupon "%s" is %s.', $code, money($coupon->minimum_spend));
         }
@@ -130,6 +134,9 @@ class CouponEngine
     /** Does the coupon discount this line? (WC_Coupon::is_valid_for_product) */
     public function isValidForLine(Coupon $coupon, CartLine $line): bool
     {
+        if ($line->isGiftCard()) {
+            return false; // a discount on a voucher would be money off money
+        }
         if (! in_array($coupon->type, self::PRODUCT_TYPES, true)) {
             return true; // fixed_cart spreads across every line
         }
@@ -280,6 +287,9 @@ class CouponEngine
      */
     public function appliesToProduct(Coupon $coupon, Product $product): bool
     {
+        if ($product->is_gift_card) {
+            return false;
+        }
         $line = new CartLine(null, $product, null, 1, (float) ($product->currentPrice() ?? 0));
         if (in_array($coupon->type, self::PRODUCT_TYPES, true)) {
             return $this->isValidForLine($coupon, $line);
