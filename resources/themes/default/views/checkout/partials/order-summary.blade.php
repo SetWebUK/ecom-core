@@ -33,8 +33,8 @@
         @foreach ($order->giftCardLines() as $gift)
             <div class="totals__discount"><dt>{{ $gift['label'] }}</dt><dd>−{{ money($gift['amount']) }}</dd></div>
         @endforeach
-        <div class="totals__grand"><dt>{{ (float) $order->gift_card_total > 0 ? 'Paid' : 'Total' }}</dt><dd>{{ money($order->total) }}</dd></div>
-        @if ($amounts['incl'])
+        <div class="totals__grand"><dt>{{ $order->totalLabel() }}</dt><dd>{{ money($order->total) }}</dd></div>
+        @if ($amounts['incl'] && $amounts['tax_lines'])
             <div class="totals__includes"><dt>Includes</dt><dd>@foreach ($amounts['tax_lines'] as $taxLine){{ money($taxLine['amount']) }} {{ $taxLine['label'] }}@if (! $loop->last), @endif @endforeach</dd></div>
         @endif
         @if ((float) $order->refunded_total > 0)

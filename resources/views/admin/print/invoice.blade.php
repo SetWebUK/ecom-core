@@ -122,7 +122,7 @@
                     @foreach ($order->giftCardLines() as $gift)
                         <tr><td>{{ $gift['label'] }}</td><td class="num">−{{ money($gift['amount']) }}</td></tr>
                     @endforeach
-                    <tr class="grand"><td>{{ (float) $order->gift_card_total > 0 ? 'Paid' : 'Total' }}</td><td class="num">{{ money($order->total) }}</td></tr>
+                    <tr class="grand"><td>{{ $order->totalLabel() }}</td><td class="num">{{ money($order->total) }}</td></tr>
                     @if ($refunded > 0)
                         <tr class="muted"><td>Refunded</td><td class="num">−{{ money($refunded) }}</td></tr>
                         <tr class="grand"><td>Net total</td><td class="num">{{ money((float) $order->total - $refunded) }}</td></tr>

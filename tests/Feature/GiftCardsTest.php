@@ -166,6 +166,7 @@ class GiftCardsTest extends TestCase
         $this->assertSame(round($before['tax'], 2), (float) $order->tax_total);
         $this->assertSame('16.01', (string) $card->fresh()->balance);
         $this->assertSame([['label' => 'Gift voucher …'.substr($card->code, -4), 'code' => $card->code, 'amount' => 33.99]], $order->giftCardLines());
+        $this->assertSame('Paid', $order->totalLabel());
 
         $order->updateStatus('cancelled');
         $this->assertSame('50.00', (string) $card->fresh()->balance, 'a cancelled order gives the voucher money back');
@@ -184,6 +185,11 @@ class GiftCardsTest extends TestCase
         $this->assertSame('23.99', (string) $order->total, '£33.99 – £10 voucher, paid by bank transfer');
         $this->assertSame('10.00', (string) $order->gift_card_total);
         $this->assertSame('0.00', (string) $card->fresh()->balance);
+        $this->assertSame('on-hold', $order->status);
+        $this->assertSame('To pay', $order->totalLabel(), 'the rest is still owed by bank transfer, so not "Paid"');
+        $html = view('theme::checkout.partials.order-summary', ['order' => $order->load('items')])->render();
+        $this->assertStringContainsString('To pay', $html);
+        $this->assertStringNotContainsString('Paid', $html);
 
         $order->updateStatus('failed');
         $this->assertSame('10.00', (string) $card->fresh()->balance);

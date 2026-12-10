@@ -26,7 +26,7 @@
     @foreach ($amounts['tax_lines'] as $taxLine)<tr><td style="{{ $cell }}color:#6b7280;">{{ $amounts['incl'] ? 'Includes '.$taxLine['label'] : $taxLine['label'] }}</td><td style="{{ $cell }}text-align:right;">{{ money($taxLine['amount']) }}</td></tr>@endforeach
     @if ($order->payment_method_title)<tr><td style="{{ $cell }}color:#6b7280;">Payment method</td><td style="{{ $cell }}text-align:right;">{{ $order->payment_method_title }}</td></tr>@endif
     @foreach ($order->giftCardLines() as $gift)<tr><td style="{{ $cell }}color:#6b7280;">{{ $gift['label'] }}</td><td style="{{ $cell }}text-align:right;">−{{ money($gift['amount']) }}</td></tr>@endforeach
-    <tr><td style="{{ $cell }}font-weight:700;font-size:16px;border-bottom:0;">{{ (float) $order->gift_card_total > 0 ? 'Paid' : 'Total' }}</td><td style="{{ $cell }}text-align:right;font-weight:700;font-size:16px;border-bottom:0;">{{ money($order->total) }}</td></tr>
+    <tr><td style="{{ $cell }}font-weight:700;font-size:16px;border-bottom:0;">{{ $order->totalLabel() }}</td><td style="{{ $cell }}text-align:right;font-weight:700;font-size:16px;border-bottom:0;">{{ money($order->total) }}</td></tr>
     @if ((float) $order->refunded_total > 0)<tr><td style="{{ $cell }}color:#6b7280;border-bottom:0;">Refunded</td><td style="{{ $cell }}text-align:right;border-bottom:0;">−{{ money($order->refunded_total) }}</td></tr>@endif
 </table>
 @if ($order->customer_note)

@@ -154,6 +154,11 @@ are taken on the checkout itself** (customers with a PayPal account were being f
   unchanged.
 
 ### Fixed
+- **Receipts on £0-VAT orders** (100% coupon, zero-rated basket) showed line prices without VAT beside a subtotal
+  with VAT (e.g. £33.32 against £39.99). `Order::displayAmounts()` keeps the store's "including VAT" choice; the
+  "Includes … VAT" line is left out when there is no VAT.
+- **Gift vouchers: unpaid orders said "Paid".** An order part-paid by a voucher and waiting for the rest (bank transfer)
+  now says "To pay"; "Paid" once paid. New `Order::totalLabel()`, used by the order summary, emails and invoices.
 - **Refunds include VAT.** Order › Refund worked each item's refund out from its price *without* VAT (order lines and shipping
   are stored without tax, as in WooCommerce), so the suggested amount was short by the VAT and staff typed the real figure by hand.
   The form now shows what the customer paid each ("Paid each", VAT included) and allows shipping up to what was paid for it

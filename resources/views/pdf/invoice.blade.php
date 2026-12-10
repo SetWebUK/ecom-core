@@ -136,7 +136,7 @@
                         @foreach ($order->giftCardLines() as $gift)
                             <tr><td>{{ $gift['label'] }}</td><td class="num">−{{ money($gift['amount']) }}</td></tr>
                         @endforeach
-                        <tr class="grand"><td>{{ (float) $order->gift_card_total > 0 ? 'Paid' : 'Total' }}</td><td class="num">{{ money($order->total) }}</td></tr>
+                        <tr class="grand"><td>{{ $order->totalLabel() }}</td><td class="num">{{ money($order->total) }}</td></tr>
                         @if ($taxIncluded)
                             <tr class="muted"><td>Includes {{ setting('tax.label', 'VAT') }}</td><td class="num">{{ money($taxTotal) }}</td></tr>
                         @endif

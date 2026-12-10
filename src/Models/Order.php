@@ -118,7 +118,9 @@ class Order extends Model
         $itemsTotal = (float) $this->subtotal - (float) $this->discount_total + ($incl ? $itemsTax : 0);
 
         return [
-            'incl' => $incl && (float) $this->tax_total != 0.0,
+            // keep the store's choice even when this order's tax is £0 (100% coupon, zero-rated basket): the subtotal above
+            // already has tax added back, so the lines must too. Templates hide "Includes … VAT" when tax_lines is empty.
+            'incl' => $incl,
             'subtotal' => round($subtotal, 2),
             'discount' => round(max(0, $subtotal - $itemsTotal), 2),
             'shipping' => round((float) $this->shipping_total + ($incl ? $shippingTax : 0), 2),
@@ -212,6 +214,20 @@ class Order extends Model
     public function isPaid(): bool
     {
         return in_array($this->status, ['processing', 'completed'], true);
+    }
+
+    /**
+     * The receipt's grand total line: "Total", or with a gift voucher what the voucher left over: "To pay" while the order
+     * waits for payment (bank transfer, pending), "Paid" once paid.
+     */
+    public function totalLabel(): string
+    {
+        return match (true) {
+            (float) $this->gift_card_total <= 0 => 'Total',
+            in_array($this->status, ['pending', 'on-hold'], true) => 'To pay',
+            in_array($this->status, ['processing', 'completed', 'refunded'], true) => 'Paid',
+            default => 'Total',
+        };
     }
 
     public function getViewUrlAttribute(): string
